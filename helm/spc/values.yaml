@@ -1,0 +1,55 @@
+# Common Variables
+app:
+  name: petclinic
+  image: dsyer/petclinic
+  tag: latest
+  replicas: 1
+  containerPort: 8080
+  servicePort: 80
+
+db:
+  name: spc-db
+  image: mysql
+  tag: latest
+  replicas: 1
+  containerPort: 3306
+  servicePort: 3306
+  database: petclinic
+  username: user
+  password: pass
+  storageClass: gp2
+  storageSize: 3Gi
+
+initContainers:
+  busybox:
+    image: busybox
+    tag: latest
+  dbWaitImage: busybox
+  dbWaitTag: latest
+
+ingress:
+  enabled: true
+  host: spc.eshwar.site
+  servicePort: 80
+  annotations:
+    kubernetes.io/ingress.class: alb
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/certificate-arn: "arn:aws:acm:region:account-id:certificate/certificate-id"
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: '443'
+    alb.ingress.kubernetes.io/backend-protocol: HTTP
+
+secrets:
+  name: spc-db
+  type: servicebinding.io/mysql
+  provider: mysql
+  host: spc-db
+
+dockerregistry:
+  enabled: false
+  server: docker.io
+  username: ""
+  password: ""
+  email: ""
+  name: dockerregistry-secret

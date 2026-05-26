@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spc-db
+  labels:
+    app: spc-db
+spec:
+  selector:
+    matchLabels:
+      app: spc-db
+  template:
+    metadata:
+      labels:
+        app: spc-db
+    spec:
+      initContainers:
+        - name: busybox
+          image: busybox:latest
+          command: ["sh", "-c", "rm -rf /var/lib/mysql/lost+found"]
+          volumeMounts:
+            - name: spc-db-data
+              mountPath: /var/lib/mysql
+      containers:
+        - image: mysql:9.6
+          name: mysql
+          env:
+            - name: MYSQL_USER
+              valueFrom:
+                secretKeyRef:
+                  name: spc-db
+                  key: username
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: spc-db
+                  key: password
+            - name: MYSQL_DB
+              valueFrom:
+                secretKeyRef:
+                  name: spc-db
+                  key: database
+          volumeMounts:
+            - mountPath: /var/lib/mysql
+              name: spc-db-data
+          ports:
+            - containerPort: 3306
+              name: mysql
+          livenessProbe:
+            tcpSocket:
+              port: mysql
+          readinessProbe:
+            tcpSocket:
+              port: mysql
+          startupProbe:
+            tcpSocket:
+              port: mysql
+      volumes:
+        - name: spc-db-data
+          persistentVolumeClaim:
+            claimName: db-pv-claim

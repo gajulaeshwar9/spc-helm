@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.db.name }}
+  labels:
+    app: {{ .Values.db.name }}
+spec:
+  selector:
+    matchLabels:
+      app: {{ .Values.db.name }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Values.db.name }}
+    spec:
+      {{- if .Values.dockerregistry.enabled }}
+      imagePullSecrets:
+        - name: {{ .Values.dockerregistry.name }}
+      {{- end }}
+      initContainers:
+        - name: busybox
+          image: {{ .Values.initContainers.busybox.image }}:{{ .Values.initContainers.busybox.tag }}
+          command: ["sh", "-c", "rm -rf /var/lib/mysql/lost+found"]
+          volumeMounts:
+            - name: {{ .Values.db.name }}-data
+              mountPath: /var/lib/mysql
+      containers:
+        - image: {{ .Values.db.image }}:{{ .Values.db.tag }}
+          name: mysql
+          env:
+            - name: MYSQL_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.name }}
+                  key: username
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.name }}
+                  key: password
+            - name: MYSQL_DB
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.name }}
+                  key: database
+          volumeMounts:
+            - mountPath: /var/lib/mysql
+              name: {{ .Values.db.name }}-data
+          ports:
+            - containerPort: {{ .Values.db.containerPort }}
+              name: mysql
+          livenessProbe:
+            tcpSocket:
+              port: mysql
+          readinessProbe:
+            tcpSocket:
+              port: mysql
+          startupProbe:
+            tcpSocket:
+              port: mysql
+      volumes:
+        - name: {{ .Values.db.name }}-data
+          persistentVolumeClaim:
+            claimName: db-pv-claim
